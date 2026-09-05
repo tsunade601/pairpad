@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { JobQueue, QueueLimitError } = require('./jobQueue');
+const { JobQueue, QueueLimitError, QueueClosedError } = require('./jobQueue');
 
 const app = express();
 const PORT = Number(process.env.PORT || 7000);
@@ -168,6 +168,9 @@ app.post('/execute', authenticate, async (req, res) => {
     console.log(`[Execute] ${language} - ${Buffer.byteLength(sourceCode, 'utf8')} bytes - ${result.status} - ${result.time}`);
     return res.json({ result });
   } catch (error) {
+    if (error instanceof QueueClosedError) {
+      return res.status(503).json({ error: error.message, code: error.code });
+    }
     if (error instanceof QueueLimitError) {
       return res.status(429).json({ error: error.message, code: error.code });
     }
@@ -180,7 +183,14 @@ const server = app.listen(PORT, () => {
   console.log(`PairPad execution worker listening on ${PORT}`);
 });
 
-process.on('SIGTERM', () => {
-  console.log('SIGTERM received. Shutting down gracefully.');
-  server.close(() => process.exit(0));
-});
+let shuttingDown = false;
+const shutdown = (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received. Draining execution queue.`);
+  void executionQueue.close().then(() => {
+    server.close(() => process.exit(0));
+  });
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

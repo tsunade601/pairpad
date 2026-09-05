@@ -31,7 +31,8 @@ const AppError = ApiError;
 /** Attach/read a request id used for correlation across logs. */
 const getRequestId = (req) => {
   if (!req.requestId) {
-    req.requestId = req.headers && req.headers['x-request-id'] ? req.headers['x-request-id'] : randomUUID();
+    const candidate = req.headers && req.headers['x-request-id'];
+    req.requestId = typeof candidate === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(candidate) ? candidate : randomUUID();
   }
   return req.requestId;
 };
@@ -43,6 +44,7 @@ const getRequestId = (req) => {
 const requestLogger = (req, res, next) => {
   req.requestId = getRequestId(req);
   req.log = logger.child({ requestId: req.requestId });
+  res.setHeader('x-request-id', req.requestId);
   requestStarted();
 
   const started = Date.now();

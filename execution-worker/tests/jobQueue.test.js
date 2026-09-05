@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { JobQueue, QueueLimitError } = require('../src/jobQueue');
+const { JobQueue, QueueLimitError, QueueClosedError } = require('../src/jobQueue');
 
 const deferred = () => {
   let resolve;
@@ -48,4 +48,24 @@ test('propagates task failures and continues draining', async () => {
 
   await assert.rejects(failure, /sandbox failed/);
   assert.equal(await success, 'recovered');
+});
+
+test('drains active work and rejects new work during shutdown', async () => {
+  const queue = new JobQueue({ maxConcurrent: 1, maxQueued: 1 });
+  const active = deferred();
+  const activeJob = queue.enqueue(() => active.promise);
+  const queuedJob = queue.enqueue(() => 'queued');
+  const closing = queue.close();
+
+  await assert.rejects(queuedJob, (error) => {
+    assert.ok(error instanceof QueueClosedError);
+    assert.equal(error.code, 'EXECUTION_WORKER_SHUTTING_DOWN');
+    return true;
+  });
+  await assert.rejects(queue.enqueue(() => 'late'), (error) => error instanceof QueueClosedError);
+
+  active.resolve('finished');
+  assert.equal(await activeJob, 'finished');
+  await closing;
+  assert.equal(queue.activeCount, 0);
 });

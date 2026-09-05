@@ -19,7 +19,7 @@ const openApiRoutes = require('./routes/openApiRoutes');
 const initializeSocket = require('./sockets/socketHandlerDistributed');
 const { initializeCrdtSocket } = require('./sockets/crdtSocketHandler');
 const { configureSocketScaling, isSocketScalingEnabled } = require('./services/socketScaling');
-const { isRedisReady } = require('./services/redisService');
+const { isRedisReady, closeRedis } = require('./services/redisService');
 const { apiLimiter, authLimiter, executeLimiter } = require('./middleware/rateLimiter');
 const { requestLogger, notFoundMiddleware, errorHandler } = require('./middleware/errorHandler');
 
@@ -137,8 +137,13 @@ const shutdown = (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info(`${signal} received, shutting down gracefully...`);
+  const closeDependencies = async () => {
+    await closeRedis();
+    if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
+  };
   io.close(() => {
-    server.close(() => {
+    server.close(async () => {
+      await closeDependencies();
       logger.info('Server closed');
       process.exit(0);
     });
