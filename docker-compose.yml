@@ -27,7 +27,8 @@ services:
   execution-worker:
     build:
       context: ./execution-worker
-    user: root
+    group_add:
+      - "${DOCKER_GID:-999}"
     ports:
       - "127.0.0.1:7000:7000"
     restart: unless-stopped

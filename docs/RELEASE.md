@@ -78,3 +78,7 @@ The GitHub Actions release workflow uploads a provenance artifact containing the
 The backend lockfile is regenerated and committed whenever backend dependencies change. CI and container builds use `npm ci` so dependency resolution is deterministic. A clean checkout must pass `npm ci` without modifying any lockfile.
 
 Before publishing a release, run the workflow-script consistency check and verify that the backend, frontend, and execution-worker lockfiles are present and unchanged after installation.
+
+The execution worker runs as a non-root user in Compose. Set `DOCKER_GID` to the group ID owning `/var/run/docker.sock` on the host; the default `999` is common but must be verified on each deployment host. Do not restore `user: root` as a workaround.
+
+The quality workflow blocks releases when any production dependency has a high or critical npm audit finding. Dependency audits run against all three lockfiles after deterministic `npm ci --ignore-scripts` installation.

@@ -310,3 +310,28 @@ jobs:
         with:
           name: pairpad-server-logs
           path: /tmp/pairpad-*.log
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            execution-worker/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --ignore-scripts
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+      - name: Install execution-worker dependencies
+        working-directory: execution-worker
+        run: npm ci --ignore-scripts
+      - name: Audit production dependencies and verify lockfiles
+        run: node .github/scripts/check-production-dependencies.mjs
