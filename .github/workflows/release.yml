@@ -59,9 +59,11 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             frontend/package-lock.json
+      - name: Validate workflow npm scripts
+        run: node .github/scripts/check-workflow-npm-scripts.mjs
       - name: Install backend
         working-directory: backend
-        run: npm install
+        run: npm ci
       - name: Backend lint
         working-directory: backend
         run: npm run lint
@@ -70,7 +72,7 @@ jobs:
         run: npm test
       - name: Install frontend
         working-directory: frontend
-        run: npm install
+        run: npm ci
       - name: Frontend lint
         working-directory: frontend
         run: npm run lint
@@ -82,7 +84,7 @@ jobs:
         run: npm test
       - name: Frontend build and budget
         working-directory: frontend
-        run: npm run build:budget
+        run: npm run perf
 
   images:
     name: Build and publish images
@@ -160,7 +162,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Validate Compose configuration
+        env:
+          JWT_SECRET: release_smoke_jwt_secret_replace_for_real_deployments
+          EXECUTION_WORKER_TOKEN: release_smoke_worker_token_replace_for_real_deployments
         run: docker compose config
+      - name: Start Compose smoke stack
+        env:
+          JWT_SECRET: release_smoke_jwt_secret_replace_for_real_deployments
+          EXECUTION_WORKER_TOKEN: release_smoke_worker_token_replace_for_real_deployments
+          CLIENT_URL: http://127.0.0.1
+        run: docker compose up -d --build
+      - name: Run release health smoke checks
+        run: .github/scripts/release-smoke.sh
+      - name: Tear down Compose smoke stack
+        if: always()
+        env:
+          JWT_SECRET: release_smoke_jwt_secret_replace_for_real_deployments
+          EXECUTION_WORKER_TOKEN: release_smoke_worker_token_replace_for_real_deployments
+        run: docker compose down -v
       - name: Record release provenance
         run: |
           mkdir -p release-artifacts

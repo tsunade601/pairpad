@@ -28,6 +28,8 @@ services:
     build:
       context: ./execution-worker
     user: root
+    ports:
+      - "127.0.0.1:7000:7000"
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -51,6 +53,8 @@ services:
   backend:
     build:
       context: ./backend
+    ports:
+      - "127.0.0.1:5000:5000"
     restart: unless-stopped
     environment:
       NODE_ENV: production

@@ -73,6 +73,8 @@ Every release should record:
 
 The GitHub Actions release workflow uploads a provenance artifact containing the source commit and release reference.
 
-## 7. Dependency-lock limitation
+## 7. Dependency-lock policy
 
-The current application manifests include Redis dependencies that require the backend lockfile to be regenerated with `npm install` in a network-enabled environment before switching CI from `npm install` to `npm ci`. Do not fabricate lockfile entries. Once regenerated, prefer `npm ci` for deterministic builds.
+The backend lockfile is regenerated and committed whenever backend dependencies change. CI and container builds use `npm ci` so dependency resolution is deterministic. A clean checkout must pass `npm ci` without modifying any lockfile.
+
+Before publishing a release, run the workflow-script consistency check and verify that the backend, frontend, and execution-worker lockfiles are present and unchanged after installation.

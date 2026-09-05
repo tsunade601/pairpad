@@ -102,7 +102,15 @@ The REST contract is exposed at `/api/openapi.yaml` with a human-readable docume
 
 ## Testing
 
+Before running the checks, validate workflow script references from the repository root:
+
+```bash
+node .github/scripts/check-workflow-npm-scripts.mjs
+```
+
 Backend: `npm test` · frontend: `npm test` / `npm run test:coverage` · browser: `npx playwright test`.
+
+CI and release validation use `npm ci` for deterministic dependency installation. Do not use `npm install` in CI.
 
 CI provisions MongoDB and Redis, runs lint/format/test/build checks, browser collaboration tests, security flows, performance budgets, and accessibility gates. Browser failures retain screenshots, traces, video, and server logs.
 
@@ -110,7 +118,7 @@ CI provisions MongoDB and Redis, runs lint/format/test/build checks, browser col
 
 Releases use semantic version tags such as `v1.0.0`. The release workflow validates the source, builds and publishes immutable backend, frontend, and execution-worker images to GitHub Container Registry, records source provenance, and provides a smoke-test stage. See `docs/RELEASE.md` for promotion and rollback guidance.
 
-The backend lockfile currently needs regeneration in a network-enabled environment after the Redis dependencies were added; until that is done, CI intentionally uses `npm install` rather than pretending `npm ci` is reproducible.
+The backend lockfile is committed and CI uses `npm ci` for deterministic installation. Regenerate and review the lockfile whenever backend dependencies change.
 
 ## Quality status
 

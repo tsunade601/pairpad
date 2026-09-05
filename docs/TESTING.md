@@ -59,13 +59,15 @@ Playwright retains screenshots, video and traces on failures in CI.
 ## Required local validation
 
 ```bash
+node .github/scripts/check-workflow-npm-scripts.mjs
+
 cd backend
-npm install
+npm ci
 npm run lint
 npm test
 
 cd ../frontend
-npm install
+npm ci
 npm run lint
 npm run format:check
 npm test
