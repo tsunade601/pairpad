@@ -82,3 +82,15 @@ Before publishing a release, run the workflow-script consistency check and verif
 The execution worker runs as a non-root user in Compose. Set `DOCKER_GID` to the group ID owning `/var/run/docker.sock` on the host; the default `999` is common but must be verified on each deployment host. Do not restore `user: root` as a workaround.
 
 The quality workflow blocks releases when any production dependency has a high or critical npm audit finding. Dependency audits run against all three lockfiles after deterministic `npm ci --ignore-scripts` installation.
+
+## 8. Final certification
+
+Before creating the release tag, run the repository certification gate from a clean checkout:
+
+```bash
+node .github/scripts/release-certify.mjs
+```
+
+This verifies required source files, lockfile metadata, required package scripts, CI gates, executable smoke checks, non-root worker configuration, and deployment secret placeholders. The release workflow runs the same check before installing dependencies or building images.
+
+For rollback, record the deployed image digest for each service, redeploy the previous known-good digest, and run `.github/scripts/release-smoke.sh` against the rollback environment. Do not use a mutable `latest` tag and do not rebuild the previous source during an incident.

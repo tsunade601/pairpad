@@ -59,8 +59,11 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             frontend/package-lock.json
+            execution-worker/package-lock.json
       - name: Validate workflow npm scripts
         run: node .github/scripts/check-workflow-npm-scripts.mjs
+      - name: Certify release source
+        run: node .github/scripts/release-certify.mjs
       - name: Install backend
         working-directory: backend
         run: npm ci
@@ -84,6 +87,15 @@ jobs:
         run: npm test
       - name: Frontend build and budget
         working-directory: frontend
+        run: npm run perf
+      - name: Install execution-worker
+        working-directory: execution-worker
+        run: npm ci
+      - name: Execution-worker tests
+        working-directory: execution-worker
+        run: npm test
+      - name: Execution-worker throughput budget
+        working-directory: execution-worker
         run: npm run perf
 
   images:
