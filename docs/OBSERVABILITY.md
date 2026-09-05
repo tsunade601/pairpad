@@ -31,3 +31,25 @@ The metrics are process-local. They reset when a backend process restarts and ar
 Track p95/p99 latency, request error rates, process restarts, MongoDB latency, Redis health, Socket.IO disconnect/reconnect rates, and execution-worker failures in the external monitoring platform. The built-in endpoint is deliberately small and avoids adding a runtime telemetry dependency to the application.
 
 For load testing, run traffic against a non-production environment, export the metrics endpoint during the test, and compare latency/error counters before and after changes.
+
+## Reproducible performance budgets
+
+The backend API budget runs concurrent requests against `/health` and `/ready`:
+
+```bash
+PERF_REQUESTS=120 PERF_CONCURRENCY=12 PERF_P95_MS=250 PERF_ERROR_RATE=0 npm --prefix backend run perf
+```
+
+The CRDT budget verifies that two replicas converge while applying generated replace operations:
+
+```bash
+PERF_CRDT_OPERATIONS=2000 PERF_CRDT_MIN_OPS_PER_SECOND=500 npm --prefix backend run perf:crdt
+```
+
+The execution-worker budget saturates the in-process admission queue and verifies that all jobs complete and the queue returns idle:
+
+```bash
+PERF_QUEUE_JOBS=5000 PERF_QUEUE_CONCURRENCY=8 PERF_QUEUE_MIN_JOBS_PER_SECOND=5000 npm --prefix execution-worker run perf
+```
+
+The API benchmark requires MongoDB and Redis settings equivalent to the CI performance job. The CRDT and queue benchmarks are dependency-free and can run locally without containers.

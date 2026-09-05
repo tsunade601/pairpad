@@ -143,6 +143,22 @@ jobs:
       - name: Run API performance budget
         working-directory: backend
         run: npm run perf
+      - name: Run CRDT throughput budget
+        working-directory: backend
+        env:
+          PERF_CRDT_OPERATIONS: 2000
+          PERF_CRDT_MIN_OPS_PER_SECOND: 500
+        run: npm run perf:crdt
+      - name: Install execution-worker dependencies
+        working-directory: execution-worker
+        run: npm ci --ignore-scripts
+      - name: Run execution queue throughput budget
+        working-directory: execution-worker
+        env:
+          PERF_QUEUE_JOBS: 5000
+          PERF_QUEUE_CONCURRENCY: 8
+          PERF_QUEUE_MIN_JOBS_PER_SECOND: 5000
+        run: npm run perf
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
