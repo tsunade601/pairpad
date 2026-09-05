@@ -58,10 +58,29 @@ export const useCollaboration = ({
     setReconnecting(true);
     setSocketError('');
 
-    const unsubConnect = socketService.on('connect', () => {
+    const unsubConnect = socketService.on('connect', async () => {
+      const needsRoomRecovery = Boolean(socketService.getCurrentRoom());
       if (isMountedRef.current) {
         setConnected(true);
-        setReconnecting(false);
+        setReconnecting(needsRoomRecovery);
+      }
+
+      // Socket.IO drops server-side room membership after a reconnect. The
+      // client keeps currentRoom for UX continuity, so explicitly rejoin and
+      // refresh room state before treating the connection as fully recovered.
+      if (!socketService.getCurrentRoom()) return;
+      try {
+        const response = await socketService.joinRoom(roomCode);
+        if (!isMountedRef.current) return;
+        if (response.users) setOnlineUsers(response.users);
+        if (response.role) callbacksRef.current.onRoleUpdated?.(response.role);
+        await callbacksRef.current.fetchMessages();
+        if (isMountedRef.current) setReconnecting(false);
+      } catch {
+        if (isMountedRef.current) {
+          setSocketError('Could not restore the collaboration room. Retrying…');
+          setReconnecting(true);
+        }
       }
     });
     const unsubDisconnect = socketService.on('disconnect', () => {

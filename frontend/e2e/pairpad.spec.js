@@ -155,4 +155,10 @@ test.describe('PairPad collaboration smoke flow', () => {
     await loginBtn.click();
     await expect(page.getByText(/Login failed|Invalid|failed/i)).toBeVisible({ timeout: 10000 });
   });
+
+  test('protected routes redirect unauthenticated users to login', async ({ page }) => {
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/, { timeout: 15000 });
+    await expect(page.getByRole('heading', { name: /Login to PairPad/i })).toBeVisible();
+  });
 });

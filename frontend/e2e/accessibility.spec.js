@@ -6,6 +6,8 @@ const auditPage = async (page, path) => {
   await page.goto(path, { waitUntil: 'networkidle' });
 
   await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('#main-content')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toHaveCount(1);
 
   const unnamedInteractive = await page.locator('button, a, input, select, textarea').evaluateAll((nodes) => nodes
     .filter((node) => {
