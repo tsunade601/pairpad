@@ -38,4 +38,24 @@ describe('execution worker client contract', () => {
     await expect(executeInWorker({ sourceCode: '1', language: 'javascript' }))
       .rejects.toThrow('worker unavailable');
   });
+
+  test('worker queue rejection preserves a stable rate-limit code', async () => {
+    const axiosMock = require('axios');
+    axiosMock.post.mockResolvedValue({ status: 429, data: { code: 'EXECUTION_RATE_LIMITED', error: 'Execution queue is full.' } });
+    const { executeInWorker } = require('../src/services/executionWorkerService');
+
+    await expect(executeInWorker({ sourceCode: '1', language: 'javascript' }))
+      .rejects.toMatchObject({ code: 'EXECUTION_RATE_LIMITED', message: 'Execution queue is full.' });
+  });
+
+  test('worker request timeout maps to a stable timeout code', async () => {
+    const axiosMock = require('axios');
+    const timeout = new Error('timeout');
+    timeout.code = 'ECONNABORTED';
+    axiosMock.post.mockRejectedValue(timeout);
+    const { executeInWorker } = require('../src/services/executionWorkerService');
+
+    await expect(executeInWorker({ sourceCode: '1', language: 'javascript' }))
+      .rejects.toMatchObject({ code: 'EXECUTION_TIMEOUT' });
+  });
 });

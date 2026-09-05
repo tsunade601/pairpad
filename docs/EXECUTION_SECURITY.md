@@ -22,6 +22,7 @@ Each worker job is launched as a disposable Docker container with:
 - non-root runtime UID inside the execution container
 - bounded stdout/stderr
 - wall-clock timeout
+- bounded worker concurrency and queue depth
 - ephemeral workspace cleaned after execution
 
 The worker itself is an infrastructure component. For production, run it on a dedicated execution host or managed sandbox service rather than granting the main API host Docker control.
@@ -45,3 +46,5 @@ Recommended defaults:
 - worker request timeout: 7 seconds
 
 Tighten these for public deployments according to workload and abuse testing.
+
+The worker rejects production startup when `EXECUTION_NETWORK` is not `none`. Configure `EXECUTION_MAX_CONCURRENT` and `EXECUTION_MAX_QUEUED` to match the execution host capacity. Requests that exceed the queue limit receive a rate-limit response instead of creating unbounded Docker processes.

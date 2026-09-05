@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { JobQueue, QueueLimitError } = require('./jobQueue');
 
 const app = express();
 const PORT = Number(process.env.PORT || 7000);
@@ -16,9 +17,14 @@ const MAX_CPUS = process.env.EXECUTION_CPUS || '0.5';
 const MAX_PIDS = process.env.EXECUTION_PIDS_LIMIT || '64';
 const DOCKER_NETWORK = process.env.EXECUTION_NETWORK || 'none';
 const IMAGE = process.env.EXECUTION_IMAGE || 'node:20-alpine';
+const MAX_CONCURRENT = Number(process.env.EXECUTION_MAX_CONCURRENT || 2);
+const MAX_QUEUED = Number(process.env.EXECUTION_MAX_QUEUED || 8);
 
 if (!WORKER_TOKEN) {
   throw new Error('EXECUTION_WORKER_TOKEN is required.');
+}
+if (process.env.NODE_ENV === 'production' && DOCKER_NETWORK !== 'none') {
+  throw new Error('EXECUTION_NETWORK must be none in production.');
 }
 
 app.disable('x-powered-by');
@@ -49,6 +55,8 @@ const appendBounded = (state, chunk) => {
   state.value = (state.value + text).slice(0, MAX_OUTPUT_BYTES);
   return true;
 };
+
+const executionQueue = new JobQueue({ maxConcurrent: MAX_CONCURRENT, maxQueued: MAX_QUEUED });
 
 const runDocker = ({ sourceCode, stdin }) => new Promise((resolve) => {
   const jobId = `pairpad-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
@@ -156,10 +164,13 @@ app.post('/execute', authenticate, async (req, res) => {
     if (Buffer.byteLength(sourceCode, 'utf8') > MAX_SOURCE_BYTES) return res.status(400).json({ error: 'Source code is too large.' });
     if (typeof stdin !== 'string' || Buffer.byteLength(stdin, 'utf8') > MAX_OUTPUT_BYTES) return res.status(400).json({ error: 'stdin is invalid or too large.' });
 
-    const result = await runDocker({ sourceCode, stdin });
+    const result = await executionQueue.enqueue(() => runDocker({ sourceCode, stdin }));
     console.log(`[Execute] ${language} - ${Buffer.byteLength(sourceCode, 'utf8')} bytes - ${result.status} - ${result.time}`);
     return res.json({ result });
   } catch (error) {
+    if (error instanceof QueueLimitError) {
+      return res.status(429).json({ error: error.message, code: error.code });
+    }
     console.error(`[Execute] Error: ${error.message}`);
     return res.status(500).json({ error: 'Execution worker failed.' });
   }

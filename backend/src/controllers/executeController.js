@@ -6,6 +6,7 @@ const { validateSourceCode } = require('../utils/validation');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const { canEdit } = require('../utils/roomPermissions');
 const { findRoomByCode, normalizeRoomCode, getRoomRole } = require('../utils/roomAccess');
+const { EXECUTION_ERROR_CODES } = require('../utils/executionErrors');
 
 const executeCode = async (req, res) => {
   try {
@@ -43,12 +44,19 @@ const executeCode = async (req, res) => {
     sendSuccess(res, 'Code executed successfully.', { result });
   } catch (error) {
     logger.error('Error executing code', { message: error.message });
-    if (error.message.includes('API key') || error.message.includes('execution worker')) {
+    if ([EXECUTION_ERROR_CODES.WORKER_UNAVAILABLE, EXECUTION_ERROR_CODES.WORKER_REJECTED].includes(error.code)
+      || error.message.includes('API key') || error.message.includes('execution worker')) {
       return sendError(res, 503, 'Code execution service is unavailable or not configured.');
     }
-    if (error.message.includes('Rate limit')) return sendError(res, 429, 'Rate limit exceeded. Please try again in a few moments.');
-    if (error.message.includes('timed out')) return sendError(res, 408, 'Code execution timed out. The code may be taking too long to run.');
-    if (error.message.includes('Unsupported language')) return sendError(res, 400, error.message);
+    if (error.code === EXECUTION_ERROR_CODES.RATE_LIMITED || error.message.includes('Rate limit')) {
+      return sendError(res, 429, 'Rate limit exceeded. Please try again in a few moments.');
+    }
+    if (error.code === EXECUTION_ERROR_CODES.TIMEOUT || error.message.includes('timed out')) {
+      return sendError(res, 408, 'Code execution timed out. The code may be taking too long to run.');
+    }
+    if (error.code === EXECUTION_ERROR_CODES.UNSUPPORTED_LANGUAGE || error.message.includes('Unsupported language')) {
+      return sendError(res, 400, error.message);
+    }
     sendError(res, 500, 'Failed to execute code. Please try again.');
   }
 };
