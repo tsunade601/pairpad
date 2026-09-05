@@ -280,6 +280,21 @@ describe('code-change', () => {
     });
     expect(callback).toHaveBeenCalledWith({ success: true });
   });
+
+  it('blocks a viewer from broadcasting code changes', async () => {
+    const socket = connect(io, createSocket());
+    await joinRoom(socket, membershipRoom({
+      owner: { _id: OTHER_ID },
+      members: [{ _id: { toString: () => USER_ID } }, { _id: { toString: () => OTHER_ID } }],
+      memberRoles: [{ user: USER_ID, role: 'viewer' }],
+    }));
+    const callback = jest.fn();
+
+    await socket.handlers['code-change']({ content: 'viewer write' }, callback);
+
+    expect(callback).toHaveBeenCalledWith({ error: 'Editor permission required.' });
+    expect(socket.emittedToOthers).not.toContainEqual(expect.objectContaining({ event: 'code-change' }));
+  });
 });
 
 describe('cursor-update', () => {

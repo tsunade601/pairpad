@@ -159,4 +159,60 @@ describeWithMongo('API security and failure flows', () => {
       .send({ role: 'viewer' });
     expect(response.status).toBe(200);
   });
+
+  it('allows viewers to read workspace files but blocks workspace writes', async () => {
+    if (!mongoAvailable) return;
+    const readResponse = await request(app)
+      .get(`/api/rooms/${roomCode}/files`)
+      .set('Authorization', `Bearer ${viewerToken}`);
+    expect(readResponse.status).toBe(200);
+
+    const writeResponse = await request(app)
+      .post(`/api/rooms/${roomCode}/files`)
+      .set('Authorization', `Bearer ${viewerToken}`)
+      .send({ path: 'viewer.js', language: 'javascript' });
+    expect(writeResponse.status).toBe(403);
+  });
+
+  it('blocks viewers from creating revisions and configuring interviews', async () => {
+    if (!mongoAvailable) return;
+    const revisionResponse = await request(app)
+      .post(`/api/rooms/${roomCode}/history`)
+      .set('Authorization', `Bearer ${viewerToken}`)
+      .send({ content: 'viewer cannot checkpoint', language: 'javascript' });
+    expect(revisionResponse.status).toBe(403);
+
+    const interviewResponse = await request(app)
+      .put(`/api/rooms/${roomCode}/interview`)
+      .set('Authorization', `Bearer ${viewerToken}`)
+      .send({ title: 'Unauthorized interview configuration' });
+    expect(interviewResponse.status).toBe(403);
+  });
+
+  it('isolates messages and workspace files from non-members', async () => {
+    if (!mongoAvailable) return;
+    const messagesResponse = await request(app)
+      .get(`/api/messages/room/${roomCode}`)
+      .set('Authorization', `Bearer ${outsiderToken}`);
+    expect(messagesResponse.status).toBe(403);
+
+    const filesResponse = await request(app)
+      .get(`/api/rooms/${roomCode}/files`)
+      .set('Authorization', `Bearer ${outsiderToken}`);
+    expect(filesResponse.status).toBe(404);
+  });
+
+  it('keeps destructive room operations owner-only', async () => {
+    if (!mongoAvailable) return;
+    const editorDelete = await request(app)
+      .delete(`/api/rooms/${roomCode}`)
+      .set('Authorization', `Bearer ${editorToken}`);
+    expect(editorDelete.status).toBe(403);
+
+    const editorTransfer = await request(app)
+      .post(`/api/rooms/${roomCode}/transfer`)
+      .set('Authorization', `Bearer ${editorToken}`)
+      .send({ newOwnerId: editorId });
+    expect(editorTransfer.status).toBe(403);
+  });
 });
