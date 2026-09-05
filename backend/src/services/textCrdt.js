@@ -196,6 +196,7 @@ const createReplaceOperation = (nodes, nextText, clientId, nextCounter) => {
 };
 
 const applyReplaceOperation = (nodes, operation) => {
+  if (!operation || typeof operation !== 'object' || operation.type !== 'replace') return false;
   let changed = false;
   if (Array.isArray(operation.deleteIds)) {
     changed = applyOperation(nodes, { type: 'delete', ids: operation.deleteIds }) || changed;
